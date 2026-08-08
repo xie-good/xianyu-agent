@@ -1,0 +1,69 @@
+# 闲鱼自动客服 —— 机器人 + 只读工作台
+#
+# 首次部署：
+#   mkdir -p config && cp XianyuAutoAgent/.env.example config/.env && vim config/.env
+#   docker compose up -d --build
+#
+# 换 Cookie（最高频的运维动作）：
+#   vim config/.env && docker compose restart bot
+#
+# 看工作台（不对公网暴露，用 SSH 隧道）：
+#   ssh -L 8080:localhost:8080 root@你的服务器IP
+#   然后本地浏览器打开 http://localhost:8080
+
+services:
+  bot:
+    build: ./XianyuAutoAgent
+    container_name: xianyu-bot
+    restart: unless-stopped
+
+    volumes:
+      # 挂 config 目录而不是 config/.env 单文件：程序续期 Cookie 时用
+      # 「临时文件 + os.replace」原子替换，会换掉 inode——单文件 bind mount
+      # 绑的是 inode，替换后容器内仍指向旧文件，新 Cookie 静默丢失。
+      - ./config:/app/config
+      - ./XianyuAutoAgent/data:/app/data
+      # 提示词挂出来，改话术不用重新 build
+      - ./XianyuAutoAgent/prompts:/app/prompts
+
+    environment:
+      # .env 不在工作目录，显式告诉程序去哪读
+      DOTENV_PATH: /app/config/.env
+
+    # 触发风控或 Cookie 失效时，程序检测到 stdin 非 tty 会主动退出而不是挂住等输入。
+    # Docker 的重启退避（100ms 起翻倍，上限 1 分钟）足以避免连续撞风控；
+    # 但退出原因需要人工处理，光靠重启好不了——配了 FEISHU_WEBHOOK_URL 才会收到告警。
+    stop_grace_period: 15s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  dashboard:
+    build: ./dashboard
+    container_name: xianyu-dashboard
+    restart: unless-stopped
+    depends_on:
+      - bot
+
+    ports:
+      # 只绑宿主的 127.0.0.1 —— 公网扫不到这个端口，必须走 SSH 隧道。
+      # 若确实要对外开放，改成 "8080:8080" 并在 environment 里设 DASHBOARD_TOKEN。
+      - "127.0.0.1:8080:8080"
+
+    environment:
+      DASHBOARD_DB_PATH: /data/chat_history.db
+      # 对外暴露时必填，生成方式：python -c "import secrets;print(secrets.token_urlsafe(32))"
+      # DASHBOARD_TOKEN: ""
+
+    volumes:
+      # :ro —— 工作台只读，即使代码有 bug 也写不进机器人的库
+      - ./XianyuAutoAgent/data:/data:ro
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

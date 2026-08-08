@@ -1,0 +1,36 @@
+[Unit]
+Description=闲鱼自动客服机器人
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=xianyu
+WorkingDirectory=/opt/xianyu/XianyuAutoAgent
+ExecStart=/opt/xianyu/XianyuAutoAgent/.venv/bin/python main.py
+
+# Cookie 失效或触发风控时进程会主动 exit(1)，此时重启也没用——
+# 必须人工过滑块换 Cookie。所以只在异常退出时重启，并限制重启频率，
+# 避免在 Cookie 失效期间疯狂重连把账号撞进更深的风控。
+Restart=on-failure
+RestartSec=60
+StartLimitBurst=3
+StartLimitIntervalSec=600
+
+# 日志交给 journald：journalctl -u xianyu-bot -f
+StandardOutput=journal
+StandardError=journal
+
+# 非交互环境。程序检测到 stdin 不是终端时会直接退出而不是挂住等输入。
+StandardInput=null
+
+# 最小权限
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# 只有工作目录可写（要写 data/chat_history.db 和 .env）
+ReadWritePaths=/opt/xianyu/XianyuAutoAgent
+
+[Install]
+WantedBy=multi-user.target
