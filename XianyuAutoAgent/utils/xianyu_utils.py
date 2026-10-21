@@ -13,9 +13,9 @@ import msgpack
 def env_path() -> str:
     """.env 的绝对路径
 
-    Docker 下 .env 挂在 /app/config/ 而不是工作目录——单文件 bind mount
-    绑的是 inode，而续期 Cookie 时的 os.replace 会换掉 inode，导致宿主和
-    容器互相看不到对方的写入。所以容器里改挂父目录并用 DOTENV_PATH 指过去。
+    默认读取当前工作目录的 .env。后台服务需要把配置放在其他位置时，
+    可通过 DOTENV_PATH 指定；该文件的父目录必须允许进程写入，以便 Cookie
+    续期时使用临时文件加 os.replace 原子更新。
     """
     return os.getenv("DOTENV_PATH") or os.path.join(os.getcwd(), ".env")
 

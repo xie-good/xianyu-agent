@@ -1,211 +1,228 @@
-# 部署到服务器（Docker）
+# 部署到 Linux 服务器（Python 虚拟环境 + systemd）
 
-以 DigitalOcean Ubuntu 24.04 / 1vCPU 2GB 为例。整套跑下来占用约 200MB 内存。
-
----
-
-## 一、装 Docker
-
-```bash
-ssh root@你的服务器IP
-
-curl -fsSL https://get.docker.com | sh
-docker --version
-docker compose version
-```
-
-Ubuntu 24.04 的官方脚本会一并装上 compose 插件。
+以下以 Ubuntu 24.04、代码目录 `/opt/xianyu`、运行用户 `xianyu` 为例。
+机器人和工作台是两个独立进程，由 systemd 负责开机启动、失败重启和日志收集。
 
 ---
 
-## 二、传代码
-
-代码里有 Cookie 和 API Key（在 `.env` 里，已被 `.gitignore` 排除），**仓库必须设为私有**。
+## 一、安装系统依赖
 
 ```bash
-# 本地：先把代码推上去
-cd f:\闲鱼自动发货
-git init                      # 若还没初始化
-git add .
-git commit -m "闲鱼自动客服 + 只读工作台"
-git remote add origin git@github.com:你的用户名/你的私有仓库.git
-git push -u origin main
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip nodejs npm
+python3 --version
+node --version
 ```
 
-```bash
-# 服务器：拉下来
-mkdir -p /opt && cd /opt
-git clone git@github.com:你的用户名/你的私有仓库.git xianyu
-cd xianyu
-```
+建议使用 Python 3.12。Node.js 只用于构建工作台前端，构建完成后不需要常驻。
 
 ---
 
-## 三、配置
-
-`.env` 不进 git，要在服务器上单独建。注意路径是 `config/` 而非项目内——
-容器里 Cookie 续期用 `os.replace` 原子替换会换掉 inode，单文件挂载会失效，
-所以挂的是整个目录。
+## 二、创建用户并取得代码
 
 ```bash
-mkdir -p config
-cp XianyuAutoAgent/.env.example config/.env
-vim config/.env
+sudo useradd --system --create-home --shell /usr/sbin/nologin xianyu || true
+sudo mkdir -p /opt/xianyu
+sudo chown xianyu:xianyu /opt/xianyu
+
+sudo -u xianyu git clone git@github.com:你的用户名/你的私有仓库.git /opt/xianyu
+cd /opt/xianyu
 ```
 
-必填两项：
+仓库中不应包含 `.env`、数据库和日志。部署前可运行 `git status` 再确认一次。
 
-| 项 | 从哪来 |
+---
+
+## 三、安装机器人
+
+```bash
+cd /opt/xianyu/XianyuAutoAgent
+sudo -u xianyu python3 -m venv .venv
+sudo -u xianyu .venv/bin/python -m pip install --upgrade pip
+sudo -u xianyu .venv/bin/python -m pip install -r requirements.txt
+
+sudo -u xianyu cp .env.example .env
+sudo -u xianyu mkdir -p data
+sudo chmod 600 .env
+sudo -u xianyu nano .env
+```
+
+必填配置：
+
+| 配置 | 说明 |
 |---|---|
-| `API_KEY` | DeepSeek / 百炼平台申请 |
-| `COOKIES_STR` | 浏览器登录 goofish.com → F12 → Network → 任一请求的完整 cookie |
+| `API_KEY` | DeepSeek 或百炼等兼容接口的密钥 |
+| `COOKIES_STR` | 闲鱼网页版请求中的完整 Cookie |
+| `MODEL_BASE_URL` | 模型兼容接口地址 |
+| `MODEL_NAME` | 模型名称 |
 
-`MODEL_BASE_URL` 和 `MODEL_NAME` 按你用的模型填（当前是 `https://api.deepseek.com` + `deepseek-chat`）。
-
-**目录权限** —— 容器内以 UID 1000 运行，需要写 `config/` 和 `data/`：
-
-```bash
-mkdir -p XianyuAutoAgent/data
-chown -R 1000:1000 config XianyuAutoAgent/data
-chmod 600 config/.env        # 只有属主可读，里面是全套凭据
-```
+机器人从 `/opt/xianyu/XianyuAutoAgent` 启动，因此会直接读取该目录下的 `.env`、
+`prompts/` 和 `data/`。
 
 ---
 
-## 四、启动
+## 四、安装工作台
 
 ```bash
-docker compose up -d --build      # 首次，约 3-5 分钟
-docker compose logs -f bot
+cd /opt/xianyu/dashboard
+sudo -u xianyu python3 -m venv .venv
+sudo -u xianyu .venv/bin/python -m pip install --upgrade pip
+sudo -u xianyu .venv/bin/python -m pip install -r requirements.txt
+
+cd /opt/xianyu/dashboard/web
+sudo -u xianyu npm ci
+sudo -u xianyu npm run build
 ```
 
-看到这几行说明正常：
-
-```
-已加载 .env 配置
-成功加载所有提示词
-Token获取成功
-连接注册完成
-```
+工作台后端会从 `dashboard/web/dist/` 提供构建后的页面，并以只读方式访问
+`XianyuAutoAgent/data/chat_history.db`。
 
 ---
 
-## 五、看工作台
-
-工作台**不对公网开放**（compose 里绑的是 `127.0.0.1:8080`，公网扫不到）。
-用 SSH 隧道访问：
+## 五、先做一次前台检查
 
 ```bash
-# 在你自己的电脑上执行，保持这个窗口开着
-ssh -L 8080:localhost:8080 root@你的服务器IP
+cd /opt/xianyu/XianyuAutoAgent
+sudo -u xianyu .venv/bin/python main.py
 ```
 
-然后本地浏览器打开 <http://localhost:8080>
+看到 Token 获取成功和 WebSocket 注册完成后按 `Ctrl+C` 停止，再检查工作台：
+
+```bash
+cd /opt/xianyu/dashboard
+sudo -u xianyu .venv/bin/python server.py
+```
+
+服务器本机执行 `curl http://127.0.0.1:8080/api/stats`，能返回 JSON 即可。
+
+---
+
+## 六、安装 systemd 服务
+
+仓库已经提供两个服务单元：
+
+```bash
+sudo cp /opt/xianyu/deploy/xianyu-bot.service /etc/systemd/system/
+sudo cp /opt/xianyu/deploy/xianyu-dashboard.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now xianyu-bot xianyu-dashboard
+sudo systemctl status xianyu-bot xianyu-dashboard --no-pager
+```
+
+服务职责：
+
+- `xianyu-bot`：运行机器人；异常退出时限频重启。
+- `xianyu-dashboard`：运行只读工作台；默认只监听 `127.0.0.1:8080`。
+
+---
+
+## 七、访问工作台
+
+工作台默认不开放公网。在自己的电脑上建立 SSH 隧道：
+
+```bash
+ssh -L 8080:localhost:8080 user@你的服务器IP
+```
+
+浏览器打开 <http://127.0.0.1:8080>。
+
+如确实需要监听公网地址，先编辑服务单元并同时设置：
+
+```ini
+Environment=DASHBOARD_HOST=0.0.0.0
+Environment=DASHBOARD_TOKEN=使用-secrets.token_urlsafe-生成的随机令牌
+```
+
+随后执行：
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart xianyu-dashboard
+```
+
+未配置 `DASHBOARD_TOKEN` 时，程序会拒绝绑定非本机地址。
 
 ---
 
 ## 日常运维
 
-### 换 Cookie（最高频）
-
-Cookie 失效或触发风控时，机器人会**主动退出**（非交互环境下不会挂住等输入）。
-飞书配了的话会收到告警。
+### 查看日志
 
 ```bash
-# 浏览器过一遍滑块，复制新 cookie
-vim /opt/xianyu/config/.env
-docker compose restart bot
+sudo journalctl -u xianyu-bot -f
+sudo journalctl -u xianyu-dashboard -f
+sudo journalctl -u xianyu-bot -n 100 --no-pager
 ```
 
-### 改提示词
+### 更新 Cookie
 
-`prompts/` 是挂载进去的，改完重启即可，不用 rebuild：
+Cookie 失效或触发风控后，机器人会退出并发送飞书告警。更新后重启：
 
 ```bash
-vim /opt/xianyu/XianyuAutoAgent/prompts/price_prompt.txt
-docker compose restart bot
+sudo -u xianyu nano /opt/xianyu/XianyuAutoAgent/.env
+sudo systemctl restart xianyu-bot
 ```
 
-### 改代码
+### 修改提示词
+
+```bash
+sudo -u xianyu nano /opt/xianyu/XianyuAutoAgent/prompts/price_prompt.txt
+sudo systemctl restart xianyu-bot
+```
+
+### 更新代码
 
 ```bash
 cd /opt/xianyu
-git pull
-docker compose up -d --build
+sudo -u xianyu git pull
+
+sudo -u xianyu XianyuAutoAgent/.venv/bin/python -m pip install \
+  -r XianyuAutoAgent/requirements.txt
+sudo -u xianyu dashboard/.venv/bin/python -m pip install \
+  -r dashboard/requirements.txt
+
+cd dashboard/web
+sudo -u xianyu npm ci
+sudo -u xianyu npm run build
+
+sudo systemctl restart xianyu-bot xianyu-dashboard
 ```
-
-### 看日志
-
-```bash
-docker compose logs -f bot          # 实时
-docker compose logs --tail=100 bot  # 最近 100 行
-```
-
-日志按 10MB × 3 份轮转，不会撑爆磁盘。
 
 ### 备份
 
-数据库和配置是全部家当：
-
 ```bash
-tar czf ~/xianyu-backup-$(date +%F).tar.gz \
-    /opt/xianyu/config /opt/xianyu/XianyuAutoAgent/data
+sudo systemctl stop xianyu-bot
+sudo tar czf ~/xianyu-backup-$(date +%F).tar.gz \
+  /opt/xianyu/XianyuAutoAgent/.env \
+  /opt/xianyu/XianyuAutoAgent/data
+sudo systemctl start xianyu-bot
 ```
-
----
-
-## 可选：飞书告警
-
-建飞书群 → 设置 → 群机器人 → 添加自定义机器人 → 复制 Webhook，
-填进 `config/.env`：
-
-```
-FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/xxxx
-```
-
-会推送的事件：Cookie 失效、触发风控、心跳超时、订单状态变化、
-买家提到退款/情绪负面/议价超 5 轮。
-
-不填则完全静默，不影响机器人运行。
-
----
-
-## 可选：工作台开公网
-
-**不推荐** —— 里面是买家的聊天记录和昵称，属于他人隐私，且是明文 HTTP。
-除非你确实需要在手机上随时看，否则用 SSH 隧道。
-
-真要开：
-
-```bash
-# 1. 生成令牌
-docker compose run --rm dashboard python -c "import secrets;print(secrets.token_urlsafe(32))"
-
-# 2. 填进 docker-compose.yml 的 dashboard.environment
-#    DASHBOARD_TOKEN: 刚才生成的值
-
-# 3. 端口改成对外
-#    ports: - "8080:8080"
-
-docker compose up -d
-```
-
-访问时带令牌：`http://服务器IP:8080/?token=你的令牌`
-（令牌会存进浏览器 localStorage 并从地址栏抹掉）
-
-没设 `DASHBOARD_TOKEN` 就对外暴露的话，server.py 会拒绝启动。
 
 ---
 
 ## 排查
 
-**机器人反复重启** —— `docker compose logs bot` 看退出原因。
-最常见是 Cookie 失效，需要人工过滑块。
+### 机器人启动失败
 
-**工作台 500 报 `no such column: user_name`** ——
-机器人还没启动过，数据库缺列。先 `docker compose up -d bot` 跑一次。
+```bash
+sudo systemctl status xianyu-bot --no-pager
+sudo journalctl -u xianyu-bot -n 200 --no-pager
+```
 
-**工作台空白** —— 数据库里还没数据，等买家发消息，或
-`docker compose exec dashboard python -c "import sqlite3;print(sqlite3.connect('/data/chat_history.db').execute('select count(*) from messages').fetchone())"`
+重点检查 `.env`、Cookie、模型 API Key、网络连接和文件权限。
 
-**容器起不来报权限错误** —— `chown -R 1000:1000 config XianyuAutoAgent/data`
+### 工作台返回数据库不存在
+
+先启动机器人，让它创建数据库和表结构：
+
+```bash
+sudo systemctl start xianyu-bot
+ls -l /opt/xianyu/XianyuAutoAgent/data/chat_history.db
+```
+
+### 修改服务文件后没有生效
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart xianyu-bot xianyu-dashboard
+```

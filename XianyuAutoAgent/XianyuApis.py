@@ -9,11 +9,63 @@ from loguru import logger
 from utils.xianyu_utils import generate_sign, redact, env_path as resolve_env_path
 
 
+def resolve_browser_identity():
+    """返回与生成 Cookie 的浏览器一致的 UA / Client Hint。
+
+    Windows 本机优先读取 Chrome 注册表版本；服务器环境可通过
+    XIANYU_CHROME_MAJOR 或 XIANYU_USER_AGENT 显式指定。两个请求头必须使用
+    同一个主版本，避免同一 Session 在不同接口上表现成不同浏览器。
+    """
+    configured_ua = os.getenv("XIANYU_USER_AGENT", "").strip()
+    configured_major = os.getenv("XIANYU_CHROME_MAJOR", "").strip()
+
+    ua_match = re.search(r"Chrome/(\d+)", configured_ua)
+    if ua_match:
+        major = ua_match.group(1)
+    elif configured_major.isdigit():
+        major = configured_major
+    else:
+        major = "133"
+        if sys.platform == "win32":
+            try:
+                import winreg
+
+                for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                    try:
+                        with winreg.OpenKey(hive, r"Software\Google\Chrome\BLBeacon") as key:
+                            version = str(winreg.QueryValueEx(key, "version")[0])
+                            detected = version.split(".", 1)[0]
+                            if detected.isdigit():
+                                major = detected
+                                break
+                    except OSError:
+                        continue
+            except (ImportError, OSError):
+                pass
+
+    user_agent = configured_ua or (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        f"Chrome/{major}.0.0.0 Safari/537.36"
+    )
+    sec_ch_ua = os.getenv("XIANYU_SEC_CH_UA", "").strip() or (
+        f'"Chromium";v="{major}", "Not_A Brand";v="24", '
+        f'"Google Chrome";v="{major}"'
+    )
+    return user_agent, sec_ch_ua, major
+
+
 class XianyuApis:
     def __init__(self, notifier=None):
         # notifier 为 None 时退化成空实现，方便单独使用本类或跑测试
         self.notifier = notifier
         self.url = 'https://h5api.m.goofish.com/h5/mtop.taobao.idlemessage.pc.login.token/1.0/'
+        self.browser_user_agent, self.browser_sec_ch_ua, self.chrome_major = resolve_browser_identity()
+        self.websocket_user_agent = (
+            f"{self.browser_user_agent} DingTalk(2.1.5) OS(Windows/10) "
+            f"Browser(Chrome/{self.chrome_major}.0.0.0) DingWeb/2.1.5 IMPaaS DingWeb/2.1.5"
+        )
+        self._risk_cookie_replacements = 0
         self.session = requests.Session()
         self.session.headers.update({
             'accept': 'application/json',
@@ -23,14 +75,15 @@ class XianyuApis:
             'pragma': 'no-cache',
             'priority': 'u=1, i',
             'referer': 'https://www.goofish.com/',
-            'sec-ch-ua': '"Not(A:Brand";v="99", "Google Chrome";v="133", "Chromium";v="133"',
+            'sec-ch-ua': self.browser_sec_ch_ua,
             'sec-ch-ua-mobile': '?0',
             'sec-ch-ua-platform': '"Windows"',
             'sec-fetch-dest': 'empty',
             'sec-fetch-mode': 'cors',
             'sec-fetch-site': 'same-site',
-            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+            'user-agent': self.browser_user_agent,
         })
+        logger.debug(f"浏览器请求身份已统一为 Chrome/{self.chrome_major}")
         
     def _alert(self, title, fields=None, level="error"):
         """发告警，notifier 未注入时静默跳过
@@ -180,7 +233,7 @@ class XianyuApis:
         params = {
             'jsv': '2.7.2',
             'appKey': '34839810',
-            't': str(int(time.time()) * 1000),
+            't': str(int(time.time() * 1000)),
             'sign': '',
             'v': '1.0',
             'type': 'originaljson',
@@ -200,9 +253,9 @@ class XianyuApis:
         headers = {
             "Host": "h5api.m.goofish.com",
             "sec-ch-ua-platform": "\"Windows\"",
-            "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+            "user-agent": self.browser_user_agent,
             "accept": "application/json",
-            "sec-ch-ua": "\"Chromium\";v=\"146\", \"Not-A.Brand\";v=\"24\", \"Google Chrome\";v=\"146\"",
+            "sec-ch-ua": self.browser_sec_ch_ua,
             "content-type": "application/x-www-form-urlencoded",
             "sec-ch-ua-mobile": "?0",
             "origin": "https://www.goofish.com",
@@ -229,9 +282,20 @@ class XianyuApis:
                 if not any('SUCCESS::调用成功' in ret for ret in ret_value):
                     # 检测风控/限流错误
                     error_msg = str(ret_value)
-                    if 'RGV587_ERROR' in error_msg or '被挤爆啦' in error_msg:
+                    if 'RGV587' in error_msg or '被挤爆啦' in error_msg:
                         logger.error(f"❌ 触发风控: {ret_value}")
-                        logger.error("🔴 系统目前无法自动解决，请进入闲鱼网页版-点击消息-过滑块-复制最新的Cookie")
+                        logger.error("🔴 这是服务端账号/会话校验，程序不会连续请求；请先在闲鱼网页版完成验证")
+
+                        if self._risk_cookie_replacements >= 1:
+                            logger.error("🔴 新 Cookie 仍被风控，已停止重试；请等待限制解除后再启动")
+                            self._alert(
+                                "🔴 新 Cookie 仍被风控，机器人已停止",
+                                {
+                                    "错误": str(ret_value)[:100],
+                                    "处理": "停止重复请求，网页消息恢复正常后再启动机器人",
+                                },
+                            )
+                            sys.exit(1)
 
                         # 告警必须发在 input() 之前：后台运行时进程会卡在这里等输入，
                         # 若等到 sys.exit 才通知，人根本不知道机器人已经停摆
@@ -243,7 +307,7 @@ class XianyuApis:
                             },
                         )
 
-                        # 后台部署（systemd / nohup / docker -d）时 stdin 不是终端，
+                        # 后台部署（systemd / nohup）时 stdin 不是终端，
                         # 直接 input() 会让进程永久挂住——既没退出也没工作，人还以为它在跑。
                         if not sys.stdin or not sys.stdin.isatty():
                             logger.error("🔴 非交互环境，无法等待人工输入 Cookie，进程退出")
@@ -268,6 +332,11 @@ class XianyuApis:
                                 cookie = SimpleCookie()
                                 cookie.load(new_cookie_str)
 
+                                required = {"unb", "cookie2", "_m_h5_tk", "_m_h5_tk_enc"}
+                                missing = sorted(required.difference(cookie.keys()))
+                                if missing:
+                                    raise ValueError("Cookie 缺少必要字段: " + ", ".join(missing))
+
                                 # 清空旧cookie并设置新cookie
                                 self.session.cookies.clear()
                                 for key, morsel in cookie.items():
@@ -277,7 +346,8 @@ class XianyuApis:
                                 # 同步更新到.env文件
                                 self.update_env_cookies()
 
-                                # 立即重试
+                                # 只允许新 Cookie 重试一次，避免风控期间递归刷接口
+                                self._risk_cookie_replacements += 1
                                 return self.get_token(device_id, 0)
                             except Exception as e:
                                 logger.error(f"Cookie解析失败: {e}")
@@ -316,7 +386,7 @@ class XianyuApis:
         params = {
             'jsv': '2.7.2',
             'appKey': '34839810',
-            't': str(int(time.time()) * 1000),
+            't': str(int(time.time() * 1000)),
             'sign': '',
             'v': '1.0',
             'type': 'originaljson',

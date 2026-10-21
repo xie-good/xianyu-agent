@@ -7,6 +7,8 @@ Type=simple
 User=xianyu
 WorkingDirectory=/opt/xianyu/dashboard
 ExecStart=/opt/xianyu/dashboard/.venv/bin/python server.py
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
 
 # 默认只绑 127.0.0.1，通过 SSH 隧道访问：
 #   ssh -L 8080:localhost:8080 user@server

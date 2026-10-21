@@ -2,20 +2,22 @@
 Description=闲鱼自动客服机器人
 After=network-online.target
 Wants=network-online.target
+StartLimitBurst=3
+StartLimitIntervalSec=600
 
 [Service]
 Type=simple
 User=xianyu
 WorkingDirectory=/opt/xianyu/XianyuAutoAgent
 ExecStart=/opt/xianyu/XianyuAutoAgent/.venv/bin/python main.py
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
 
 # Cookie 失效或触发风控时进程会主动 exit(1)，此时重启也没用——
 # 必须人工过滑块换 Cookie。所以只在异常退出时重启，并限制重启频率，
 # 避免在 Cookie 失效期间疯狂重连把账号撞进更深的风控。
 Restart=on-failure
 RestartSec=60
-StartLimitBurst=3
-StartLimitIntervalSec=600
 
 # 日志交给 journald：journalctl -u xianyu-bot -f
 StandardOutput=journal

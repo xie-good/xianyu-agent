@@ -17,15 +17,15 @@
 |---|---|
 | `XianyuAutoAgent/` | 机器人本体。连闲鱼 WebSocket，收消息、判意图、调大模型回复 |
 | `dashboard/` | 工作台。FastAPI + Vue 3，只读打开机器人的 SQLite 看会话 |
-| `config/` | 运行时凭据目录（Docker 挂载点），`.env` 放这里，不进仓库 |
+| `deploy/` | Linux systemd 服务单元，负责后台运行和失败重启 |
 
 ## 快速开始（本地）
 
 ```bash
 cd XianyuAutoAgent
 python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt      # Windows
-# .venv/bin/pip install -r requirements.txt        # Linux/Mac
+.venv/Scripts/python -m pip install -r requirements.txt      # Windows
+# .venv/bin/python -m pip install -r requirements.txt        # Linux/Mac
 
 cp .env.example .env
 # 编辑 .env，填 API_KEY 和 COOKIES_STR
@@ -37,15 +37,21 @@ cp .env.example .env
 
 ```bash
 cd dashboard
-pip install -r requirements.txt
-cd web && npm install && npm run build && cd ..
-python server.py        # http://127.0.0.1:8080
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt      # Windows
+# .venv/bin/python -m pip install -r requirements.txt        # Linux/Mac
+cd web && npm ci && npm run build && cd ..
+.venv/Scripts/python server.py                               # Windows
+# .venv/bin/python server.py                                 # Linux/Mac
 ```
+
+机器人与工作台是两个独立进程。本地开发时分别放在两个终端运行；工作台前端
+只在首次安装或修改 Vue 源码后需要重新构建。
 
 ## 部署到服务器
 
-见 [DEPLOY.md](DEPLOY.md)。Docker Compose 一条命令起两个服务，
-2GB 内存的机器足够（实际占用约 200MB）。
+见 [DEPLOY.md](DEPLOY.md)。服务器使用 systemd 管理机器人和工作台两个服务，
+支持开机启动、失败重启和 journald 日志。2GB 内存的机器足够。
 
 ## 必填配置
 
@@ -58,6 +64,12 @@ python server.py        # http://127.0.0.1:8080
 
 **Cookie 会过期**，失效或触发风控时机器人会主动退出（配了飞书则告警）。
 需要人工过一遍滑块，重新复制 cookie 填进 `.env` 再重启。
+
+程序会持久化 `XIANYU_DEVICE_ID`，并让 Token、普通 HTTP 与 WebSocket 请求使用
+一致的 Chrome 主版本，减少因每次启动更换设备身份、请求头版本不一致造成的误判。
+Windows 会自动读取本机 Chrome 版本；Linux 可在 `.env` 中设置
+`XIANYU_CHROME_MAJOR`。`RGV587` 属于服务端账号/会话校验，新 Cookie 重试一次仍失败时
+程序会停止请求，需等网页端“消息”恢复正常后再启动。
 
 ## 它怎么回消息
 

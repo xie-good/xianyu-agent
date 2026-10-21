@@ -18,6 +18,26 @@ from notifier import FeishuNotifier
 from alert_rules import check_buyer_message
 
 
+def load_or_create_device_id(user_id):
+    """为同一账号持久化设备 ID，避免每次启动都被识别成新设备。"""
+    configured = os.getenv("XIANYU_DEVICE_ID", "").strip()
+    if configured:
+        return configured
+
+    device_id = generate_device_id(user_id)
+    os.environ["XIANYU_DEVICE_ID"] = device_id
+    env_file = resolve_env_path()
+    try:
+        if os.path.exists(env_file):
+            set_key(env_file, "XIANYU_DEVICE_ID", device_id)
+            logger.info("已生成并保存稳定的闲鱼设备 ID")
+        else:
+            logger.warning(".env 不存在，设备 ID 仅在本次运行有效")
+    except Exception as e:
+        logger.warning(f"设备 ID 持久化失败，本次运行继续使用当前值: {e}")
+    return device_id
+
+
 class XianyuLive:
     def __init__(self, cookies_str):
         self.notifier = FeishuNotifier()
@@ -27,7 +47,7 @@ class XianyuLive:
         self.cookies = trans_cookies(cookies_str)
         self.xianyu.session.cookies.update(self.cookies)  # 直接使用 session.cookies.update
         self.myid = self.cookies['unb']
-        self.device_id = generate_device_id(self.myid)
+        self.device_id = load_or_create_device_id(self.myid)
         self.context_manager = ChatContextManager()
 
         # 告警限流：同类告警的最小间隔，避免网络抖动时刷屏
@@ -177,7 +197,7 @@ class XianyuLive:
                 "cache-header": "app-key token ua wv",
                 "app-key": "444e9908a51d1cb236a27862abc769c9",
                 "token": self.current_token,
-                "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36 DingTalk(2.1.5) OS(Windows/10) Browser(Chrome/133.0.0.0) DingWeb/2.1.5 IMPaaS DingWeb/2.1.5",
+                "ua": self.xianyu.websocket_user_agent,
                 "dt": "j",
                 "wv": "im:3,au:3,sy:6",
                 "sync": "0,0;0;0;",
@@ -673,7 +693,7 @@ class XianyuLive:
                     "Connection": "Upgrade",
                     "Pragma": "no-cache",
                     "Cache-Control": "no-cache",
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+                    "User-Agent": self.xianyu.browser_user_agent,
                     "Origin": "https://www.goofish.com",
                     "Accept-Encoding": "gzip, deflate, br, zstd",
                     "Accept-Language": "zh-CN,zh;q=0.9",

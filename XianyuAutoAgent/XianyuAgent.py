@@ -37,7 +37,7 @@ class XianyuReplyBot:
             if not os.path.exists(path):
                 raise FileNotFoundError(
                     f"提示词文件不存在: {path}\n"
-                    f"（Docker 部署时 prompts/ 是挂载进容器的，检查挂载是否生效）"
+                    f"（请从 XianyuAutoAgent 目录启动，并确认 prompts/ 文件完整）"
                 )
 
             with open(path, "r", encoding="utf-8") as f:

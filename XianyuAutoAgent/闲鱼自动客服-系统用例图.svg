@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="680" height="940" viewBox="0 0 680 940" role="img" font-family="'Microsoft YaHei','PingFang SC',system-ui,sans-serif">
+  <title>闲鱼自动客服系统用例图</title>
+  <desc>UML 用例图。参与者：卖家/管理员、买家、闲鱼开放平台、大模型服务、飞书服务。系统边界内含工作台访问、消息通道、智能应答、告警通知四组共 14 个用例。</desc>
+
+  <rect x="0" y="0" width="680" height="940" fill="#FFFFFF"/>
+
+  <rect x="205" y="110" width="270" height="770" rx="10" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="0.5"/>
+  <text x="340" y="143" text-anchor="middle" font-size="14" font-weight="500" fill="#2C2C2A">闲鱼自动客服系统</text>
+
+  <g stroke="#444441" stroke-width="0.5">
+    <line x1="100" y1="245" x2="225" y2="200"/>
+    <line x1="100" y1="245" x2="225" y2="244"/>
+    <line x1="100" y1="245" x2="225" y2="288"/>
+    <line x1="100" y1="245" x2="225" y2="332"/>
+    <line x1="580" y1="485" x2="455" y2="400"/>
+    <line x1="580" y1="485" x2="455" y2="444"/>
+    <line x1="580" y1="485" x2="455" y2="488"/>
+    <line x1="580" y1="485" x2="455" y2="532"/>
+    <line x1="580" y1="485" x2="455" y2="576"/>
+    <line x1="100" y1="730" x2="225" y2="732"/>
+    <line x1="100" y1="730" x2="225" y2="776"/>
+    <line x1="580" y1="670" x2="455" y2="644"/>
+    <line x1="580" y1="670" x2="455" y2="688"/>
+    <line x1="580" y1="830" x2="455" y2="844"/>
+  </g>
+
+  <text x="225" y="172" font-size="12" font-weight="500" fill="#185FA5">工作台访问</text>
+  <ellipse cx="340" cy="200" rx="115" ry="16" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="200" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0C447C">登录工作台</text>
+  <ellipse cx="340" cy="244" rx="115" ry="16" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="244" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0C447C">查看概览统计</text>
+  <ellipse cx="340" cy="288" rx="115" ry="16" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="288" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0C447C">查看会话与对话记录</text>
+  <ellipse cx="340" cy="332" rx="115" ry="16" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="332" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0C447C">查看商品缓存</text>
+
+  <text x="225" y="372" font-size="12" font-weight="500" fill="#0F6E56">消息通道</text>
+  <ellipse cx="340" cy="400" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="400" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">建立消息长连接</text>
+  <ellipse cx="340" cy="444" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="444" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">校验登录凭证</text>
+  <ellipse cx="340" cy="488" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="488" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">心跳保活与断线重连</text>
+  <ellipse cx="340" cy="532" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="532" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">过滤无效消息</text>
+  <ellipse cx="340" cy="576" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="576" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">监控订单状态</text>
+
+  <text x="225" y="616" font-size="12" font-weight="500" fill="#0F6E56">智能应答</text>
+  <ellipse cx="340" cy="644" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="644" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">识别买家意图并分流</text>
+  <ellipse cx="340" cy="688" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="688" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">维护会话上下文</text>
+  <ellipse cx="340" cy="732" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="732" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">议价对话回复</text>
+  <ellipse cx="340" cy="776" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="776" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">商品咨询回复</text>
+
+  <text x="225" y="816" font-size="12" font-weight="500" fill="#0F6E56">告警通知</text>
+  <ellipse cx="340" cy="844" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="844" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">推送飞书告警</text>
+
+  <g stroke="#444441" stroke-width="0.5" fill="none">
+    <circle cx="85" cy="225" r="9"/>
+    <line x1="85" y1="234" x2="85" y2="258"/>
+    <line x1="70" y1="242" x2="100" y2="242"/>
+    <line x1="85" y1="258" x2="74" y2="276"/>
+    <line x1="85" y1="258" x2="96" y2="276"/>
+  </g>
+  <text x="85" y="295" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">卖家 / 管理员</text>
+
+  <g stroke="#444441" stroke-width="0.5" fill="none">
+    <circle cx="595" cy="465" r="9"/>
+    <line x1="595" y1="474" x2="595" y2="498"/>
+    <line x1="580" y1="482" x2="610" y2="482"/>
+    <line x1="595" y1="498" x2="584" y2="516"/>
+    <line x1="595" y1="498" x2="606" y2="516"/>
+  </g>
+  <text x="595" y="535" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">闲鱼开放平台</text>
+
+  <g stroke="#444441" stroke-width="0.5" fill="none">
+    <circle cx="85" cy="710" r="9"/>
+    <line x1="85" y1="719" x2="85" y2="743"/>
+    <line x1="70" y1="727" x2="100" y2="727"/>
+    <line x1="85" y1="743" x2="74" y2="761"/>
+    <line x1="85" y1="743" x2="96" y2="761"/>
+  </g>
+  <text x="85" y="780" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">买家</text>
+
+  <g stroke="#444441" stroke-width="0.5" fill="none">
+    <circle cx="595" cy="650" r="9"/>
+    <line x1="595" y1="659" x2="595" y2="683"/>
+    <line x1="580" y1="667" x2="610" y2="667"/>
+    <line x1="595" y1="683" x2="584" y2="701"/>
+    <line x1="595" y1="683" x2="606" y2="701"/>
+  </g>
+  <text x="595" y="720" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">大模型服务</text>
+
+  <g stroke="#444441" stroke-width="0.5" fill="none">
+    <circle cx="595" cy="810" r="9"/>
+    <line x1="595" y1="819" x2="595" y2="843"/>
+    <line x1="580" y1="827" x2="610" y2="827"/>
+    <line x1="595" y1="843" x2="584" y2="861"/>
+    <line x1="595" y1="843" x2="606" y2="861"/>
+  </g>
+  <text x="595" y="880" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">飞书服务</text>
+</svg>

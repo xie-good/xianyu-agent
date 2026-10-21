@@ -252,14 +252,10 @@ if __name__ == "__main__":
     host = os.getenv("DASHBOARD_HOST", "127.0.0.1")
     port = int(os.getenv("DASHBOARD_PORT", "8080"))
 
-    # 容器里必须绑 0.0.0.0 才能被端口映射转发，此时真正的暴露范围由
-    # compose 的 ports 决定（默认 127.0.0.1:8080:8080，只对宿主本机开放），
-    # 不是由绑定地址决定，所以这条护栏不适用。
-    in_container = Path("/.dockerenv").exists()
     local_only = host in ("127.0.0.1", "localhost", "::1")
 
     # 库里是买家的聊天记录和昵称。对外暴露却不设令牌，等于把这些公开。
-    if not local_only and not in_container and not ACCESS_TOKEN:
+    if not local_only and not ACCESS_TOKEN:
         print(
             f"拒绝启动：绑定到 {host} 会对外暴露买家聊天记录，但未设置 DASHBOARD_TOKEN。\n"
             f"\n"
