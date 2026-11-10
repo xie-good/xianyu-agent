@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 
 const chats = ref([])
 const activeChatId = ref(null)
@@ -7,6 +7,14 @@ const conversation = ref(null)
 const stats = ref(null)
 const error = ref('')
 const messagesEl = ref(null)
+const loggedIn = ref(false)
+const checkingSession = ref(true)
+const submitting = ref(false)
+const requiresToken = ref(true)
+const tokenInput = ref('')
+const loginError = ref('')
+let sessionVersion = 0
+let timer = null
 
 // 后端启用 DASHBOARD_TOKEN 时，用 ?token=xxx 打开页面即可，令牌存在本地供后续请求复用
 const TOKEN_KEY = 'dashboard_token'
@@ -16,18 +24,73 @@ if (urlToken) {
   // 从地址栏抹掉令牌，避免出现在浏览器历史和分享的链接里
   history.replaceState(null, '', location.pathname)
 }
+const accessToken = ref(localStorage.getItem(TOKEN_KEY) || '')
+
+function logout(message = '') {
+  sessionVersion++
+  clearInterval(timer)
+  loggedIn.value = false
+  accessToken.value = ''
+  tokenInput.value = ''
+  localStorage.removeItem(TOKEN_KEY)
+  chats.value = []
+  stats.value = null
+  conversation.value = null
+  activeChatId.value = null
+  error.value = ''
+  loginError.value = message
+}
 
 async function fetchJSON(url) {
-  const token = localStorage.getItem(TOKEN_KEY)
+  const version = sessionVersion
+  const token = accessToken.value
   const res = await fetch(url, {
     headers: token ? { 'X-Dashboard-Token': token } : {},
+    cache: 'no-store',
   })
+  const body = await res.json()
+  // 退出或切换登录后，旧请求不再更新页面。
+  if (version !== sessionVersion) throw new Error('登录状态已改变')
   if (res.status === 401) {
-    localStorage.removeItem(TOKEN_KEY)
-    throw new Error('未授权：请用 ?token=你的令牌 打开本页')
+    const message = token ? '访问令牌无效或已失效，请重新登录' : ''
+    logout(message)
+    throw new Error(message || '请输入访问令牌')
   }
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
-  return res.json()
+  if (!res.ok) throw new Error(`${res.status} ${body.detail || '请求失败'}`)
+  return body
+}
+
+async function authenticate() {
+  submitting.value = true
+  loginError.value = ''
+  try {
+    const session = await fetchJSON('/api/session')
+    requiresToken.value = session.requires_token
+    loggedIn.value = true
+    if (accessToken.value) localStorage.setItem(TOKEN_KEY, accessToken.value)
+    tokenInput.value = ''
+    refreshDashboard()
+    clearInterval(timer)
+    timer = setInterval(refreshDashboard, 10000)
+  } catch (e) {
+    if (e.message !== '请输入访问令牌') loginError.value = e.message
+  } finally {
+    checkingSession.value = false
+    submitting.value = false
+  }
+}
+
+async function login() {
+  if (submitting.value || !tokenInput.value.trim()) return
+  accessToken.value = tokenInput.value.trim()
+  await authenticate()
+}
+
+function refreshDashboard() {
+  if (!loggedIn.value) return
+  loadChats()
+  loadStats()
+  if (activeChatId.value) openChat(activeChatId.value)
 }
 
 async function loadChats() {
@@ -35,7 +98,7 @@ async function loadChats() {
     chats.value = await fetchJSON('/api/chats')
     error.value = ''
   } catch (e) {
-    error.value = `加载会话列表失败：${e.message}`
+    if (loggedIn.value) error.value = `加载会话列表失败：${e.message}`
   }
 }
 
@@ -54,7 +117,7 @@ async function openChat(chatId) {
     await nextTick()
     if (messagesEl.value) messagesEl.value.scrollTop = messagesEl.value.scrollHeight
   } catch (e) {
-    error.value = `加载对话失败：${e.message}`
+    if (loggedIn.value) error.value = `加载对话失败：${e.message}`
   }
 }
 
@@ -73,21 +136,45 @@ function clockTime(iso) {
   return new Date(iso).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
 }
 
-let timer = null
-onMounted(() => {
-  loadChats()
-  loadStats()
-  // 机器人在另一个进程写库，这里定时拉取新数据
-  timer = setInterval(() => {
-    loadChats()
-    loadStats()
-    if (activeChatId.value) openChat(activeChatId.value)
-  }, 10000)
+onMounted(authenticate)
+onUnmounted(() => {
+  sessionVersion++
+  clearInterval(timer)
 })
-onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
+  <main v-if="!loggedIn" class="login-page">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="login-mark" aria-hidden="true">鱼</div>
+      <h1 id="login-title">登录客服工作台</h1>
+      <p class="login-description">连接你的闲鱼客服，查看会话与消息。</p>
+      <p v-if="checkingSession" role="status">正在检查登录状态…</p>
+      <form v-else @submit.prevent="login">
+        <label for="dashboard-token">访问令牌</label>
+        <input
+          id="dashboard-token"
+          v-model="tokenInput"
+          type="password"
+          name="token"
+          autocomplete="current-password"
+          placeholder="请输入 DASHBOARD_TOKEN"
+          :disabled="submitting"
+          :aria-invalid="Boolean(loginError)"
+          aria-describedby="login-help login-error"
+          required
+        >
+        <p id="login-help" class="login-help">使用服务端配置的 DASHBOARD_TOKEN，不是闲鱼账号密码。</p>
+        <p id="login-error" class="login-error" role="alert">{{ loginError }}</p>
+        <button class="login-submit" type="submit" :disabled="submitting || !tokenInput.trim()">
+          {{ submitting ? '正在验证…' : '登录工作台' }}
+        </button>
+      </form>
+      <p class="login-footer">只读工作台 · 登录后查看会话记录</p>
+    </section>
+  </main>
+
+  <template v-else>
   <div class="topbar">
     <h1>闲鱼客服工作台</h1>
     <div class="stats" v-if="stats">
@@ -96,6 +183,7 @@ onUnmounted(() => clearInterval(timer))
       <span>商品 <b>{{ stats.total_items }}</b></span>
       <span>最后活动 <b>{{ relTime(stats.last_activity) }}</b></span>
     </div>
+    <button v-if="requiresToken" class="logout-button" type="button" @click="logout()">退出登录</button>
   </div>
 
   <div v-if="error" class="error">{{ error }}</div>
@@ -146,4 +234,5 @@ onUnmounted(() => clearInterval(timer))
       <div v-else class="empty">选择左侧会话查看对话</div>
     </section>
   </div>
+  </template>
 </template>

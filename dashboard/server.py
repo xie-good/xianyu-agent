@@ -46,7 +46,7 @@ def require_token(request: Request) -> None:
 
     supplied = request.headers.get("X-Dashboard-Token") or request.query_params.get("token", "")
     # 常量时间比较，避免按字节猜测令牌
-    if not hmac.compare_digest(supplied, ACCESS_TOKEN):
+    if not hmac.compare_digest(supplied.encode("utf-8"), ACCESS_TOKEN.encode("utf-8")):
         raise HTTPException(401, "未授权：缺少或错误的访问令牌")
 
 
@@ -55,6 +55,12 @@ app = FastAPI(title="闲鱼客服工作台", docs_url=None)
 # 数据接口全部挂在这个 router 下，统一要求令牌。
 # 首页和静态资源不设令牌——它们不含数据，且浏览器需要先加载页面才能带上令牌。
 api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
+
+
+@api.get("/session")
+def session() -> Dict[str, bool]:
+    """登录校验不依赖数据库，数据库未就绪也能完成登录。"""
+    return {"authenticated": True, "requires_token": bool(ACCESS_TOKEN)}
 
 
 @contextmanager
