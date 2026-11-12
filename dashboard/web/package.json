@@ -6,12 +6,17 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/unit/api.test.js tests/unit/format.test.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@phosphor-icons/vue": "^2.2.1",
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.65.0",
     "@vitejs/plugin-vue": "^5.2.1",
     "vite": "^6.0.7"
   }

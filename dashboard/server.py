@@ -18,15 +18,20 @@ from typing import Any, Dict, List
 import hmac
 import secrets
 
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+DASHBOARD_DIR = Path(__file__).resolve().parent
+# 只加载工作台自己的配置，不随启动目录变化；显式进程环境变量（包括空值）优先。
+load_dotenv(DASHBOARD_DIR / ".env", override=False, encoding="utf-8")
+
 # 默认指向机器人项目的数据库，可用环境变量覆盖
-DEFAULT_DB = Path(__file__).resolve().parent.parent / "XianyuAutoAgent" / "data" / "chat_history.db"
+DEFAULT_DB = DASHBOARD_DIR.parent / "XianyuAutoAgent" / "data" / "chat_history.db"
 DB_PATH = Path(os.getenv("DASHBOARD_DB_PATH", str(DEFAULT_DB)))
 
-WEB_DIST = Path(__file__).resolve().parent / "web" / "dist"
+WEB_DIST = DASHBOARD_DIR / "web" / "dist"
 
 # 访问令牌。留空时仅允许本机访问（见 __main__ 里的绑定检查）。
 ACCESS_TOKEN = os.getenv("DASHBOARD_TOKEN", "")
@@ -164,11 +169,15 @@ def get_chat(chat_id: str) -> Dict[str, Any]:
     """单个会话的完整对话"""
     with read_db() as conn:
         name_col = "user_name" if _has_column(conn, "messages", "user_name") else "NULL AS user_name"
+        # 返回数据库中的稳定 ID，供轮询识别保留窗口内的新消息；旧库不补列、不伪造 ID。
+        has_id = _has_column(conn, "messages", "id")
+        id_col = "id, " if has_id else ""
+        order_by = "timestamp ASC, id ASC" if has_id else "timestamp ASC"
         rows = conn.execute(
             f"""
-            SELECT role, content, timestamp, {name_col}, user_id
+            SELECT {id_col}role, content, timestamp, {name_col}, user_id
             FROM messages WHERE chat_id = ?
-            ORDER BY timestamp ASC
+            ORDER BY {order_by}
             """,
             (chat_id,),
         ).fetchall()

@@ -54,6 +54,9 @@ htmlcov/
 # ============================================================
 node_modules/
 dashboard/web/dist/
+# Browser artifacts may contain private chat content.
+dashboard/web/test-results/
+dashboard/web/playwright-report/
 .vite/
 *.tsbuildinfo
 npm-debug.log*
