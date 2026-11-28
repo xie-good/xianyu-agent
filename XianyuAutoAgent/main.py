@@ -3,6 +3,8 @@ import json
 import asyncio
 import time
 import os
+import re
+from decimal import Decimal, InvalidOperation
 import websockets
 from loguru import logger
 from dotenv import load_dotenv, set_key
@@ -338,6 +340,26 @@ class XianyuLive:
             # 遇到 None 或脏数据，默认返回 0
             return 0.0
 
+    @staticmethod
+    def is_listing_price_question(message):
+        """只识别单独询问或核对挂牌价的消息，不替代议价流程。"""
+        question = re.sub(r"\s+", "", message).rstrip("！!。")
+        question = re.sub(r"^请问[，,]*", "", question)
+        subject = r"(?:这个|这款|这件|商品|它|现在|目前|当前|标价|挂牌价|价格)*"
+        ask = r"(?:卖|是)?(?:多少钱|多少(?:元|块)?|什么价(?:格)?)[呀啊呢吗哈哦嘛]*[？?]*"
+        amount = r"(?:[¥￥]?\d+(?:\.\d+)?(?:元|块钱?)?|(?:这个|那个|原来的)价(?:格)?)"
+        confirm = rf"(?:是不是|不是|还是|是){amount}(?:(?:吗|么|嘛|吧|对吗|对吧)[？?]*|[？?]+)"
+        return re.fullmatch(rf"{subject}(?:{ask}|{confirm})", question) is not None
+
+    @staticmethod
+    def listing_price(item_info):
+        """挂牌价使用以元返回的 soldPrice，不能用规格价或历史报价代替。"""
+        try:
+            price = Decimal(str(item_info.get('soldPrice')))
+        except InvalidOperation:
+            return None
+        return price if price.is_finite() and price >= Decimal('0.01') else None
+
     def build_item_description(self, item_info):
         """构建商品描述（价格一律为元）"""
 
@@ -534,33 +556,38 @@ class XianyuLive:
             if self.is_system_message(message):
                 logger.debug("系统消息，跳过处理")
                 return
-            # 从数据库中获取商品信息，如果不存在则从API获取并保存
-            item_info = self.context_manager.get_item_info(item_id)
+            price_question = self.is_listing_price_question(send_message)
+            price = None
+            item_info = None if price_question else self.context_manager.get_item_info(item_id)
             if not item_info:
                 logger.info(f"从API获取商品信息: {item_id}")
                 api_result = self.xianyu.get_item_info(item_id)
-                if 'data' in api_result and 'itemDO' in api_result['data']:
-                    item_info = api_result['data']['itemDO']
-                    # 保存商品信息到数据库
-                    self.context_manager.save_item_info(item_id, item_info)
+                data = api_result.get('data') if isinstance(api_result, dict) else None
+                item_info = data.get('itemDO') if isinstance(data, dict) else None
+                if isinstance(item_info, dict) and item_info:
+                    if price_question:
+                        price = self.listing_price(item_info)
+                    if not price_question or price is not None:
+                        self.context_manager.save_item_info(item_id, item_info)
                 else:
-                    logger.warning(f"获取商品信息失败: {api_result}")
-                    return
+                    logger.warning(f"获取商品信息失败: {item_id}")
+                    if not price_question:
+                        return
+                    item_info = {}
             else:
                 logger.info(f"从数据库获取商品信息: {item_id}")
-                
-            item_description=f"当前商品的信息如下：{self.build_item_description(item_info)}"
-            logger.debug(f"喂给模型的商品描述: {item_description}")
-            logger.debug(f"soldPrice原始值: {item_info.get('soldPrice')!r}, skuList条数: {len(item_info.get('skuList', []))}")
-            
-            # 获取完整的对话上下文
-            context = self.context_manager.get_context_by_chat(chat_id)
-            # 生成回复
-            bot_reply = bot.generate_reply(
-                send_message,
-                item_description,
-                context=context
-            )
+
+            if price_question:
+                if price is None:
+                    bot_reply = "暂时没查到最新价格，请以商品页显示为准。"
+                else:
+                    bot_reply = f"目前挂牌价是 ¥{price:.2f}。"
+            else:
+                item_description = f"当前商品的信息如下：{self.build_item_description(item_info)}"
+                logger.debug(f"喂给模型的商品描述: {item_description}")
+                logger.debug(f"soldPrice原始值: {item_info.get('soldPrice')!r}, skuList条数: {len(item_info.get('skuList', []))}")
+                context = self.context_manager.get_context_by_chat(chat_id)
+                bot_reply = bot.generate_reply(send_message, item_description, context=context)
             
             # 检查是否需要回复
             if bot_reply == "-":
@@ -571,14 +598,15 @@ class XianyuLive:
             self.context_manager.add_message_by_chat(chat_id, send_user_id, item_id, "user", send_message, send_user_name)
 
             # 检查是否为价格意图，如果是则增加议价次数
+            intent = "price" if price_question else bot.last_intent
             bargain_count = 0
-            if bot.last_intent == "price":
+            if not price_question and intent == "price":
                 self.context_manager.increment_bargain_count_by_chat(chat_id)
                 bargain_count = self.context_manager.get_bargain_count_by_chat(chat_id)
                 logger.info(f"用户 {send_user_name} 对商品 {item_id} 的议价次数: {bargain_count}")
 
             # 买家异常行为告警（负面情绪/退款意向/议价拉锯）
-            alert = check_buyer_message(send_message, bot.last_intent, bargain_count, chat_id)
+            alert = check_buyer_message(send_message, intent, bargain_count, chat_id)
             if alert:
                 logger.warning(f"{alert.title} - {alert.reason}")
                 self.notifier.send(
