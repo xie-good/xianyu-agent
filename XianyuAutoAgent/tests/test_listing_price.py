@@ -59,12 +59,21 @@ class ListingPriceTest(unittest.TestCase):
                 )
         self.assertEqual(self.live.xianyu.get_item_info.call_count, len(questions))
         self.live.xianyu.get_item_info.assert_called_with('123')
-        self.live.context_manager.get_item_info.assert_not_called()
         self.live.context_manager.save_item_info.assert_called_with('123', current)
         self.live.context_manager.increment_bargain_count_by_chat.assert_not_called()
         self.model.router.detect.assert_not_called()
 
-    def test_api_failure_does_not_quote_a_cached_price(self):
+    def test_api_failure_falls_back_to_cached_price(self):
+        self.live.xianyu.get_item_info.return_value = {'error': 'RGV587', 'risk_control': True}
+        self.send('请问，标价多少？')
+        self.live.send_msg.assert_awaited_once_with(
+            self.socket, 'chat', 'buyer', '目前挂牌价是 ¥100.00。'
+        )
+        self.live.context_manager.save_item_info.assert_not_called()
+        self.model.router.detect.assert_not_called()
+
+    def test_api_failure_without_cache_returns_unavailable(self):
+        self.live.context_manager.get_item_info.return_value = None
         self.live.xianyu.get_item_info.return_value = {'error': 'unavailable'}
         self.send('请问，标价多少？')
         self.live.send_msg.assert_awaited_once_with(
@@ -73,7 +82,8 @@ class ListingPriceTest(unittest.TestCase):
         self.live.context_manager.save_item_info.assert_not_called()
         self.model.router.detect.assert_not_called()
 
-    def test_invalid_live_price_does_not_change_cache(self):
+    def test_invalid_live_price_without_cache_does_not_change_cache(self):
+        self.live.context_manager.get_item_info.return_value = None
         for invalid_price in (None, '', 'NaN', 'Infinity', '-1', '0', 'unknown'):
             with self.subTest(invalid_price=invalid_price):
                 self.live.send_msg.reset_mock()
@@ -86,13 +96,29 @@ class ListingPriceTest(unittest.TestCase):
                 )
         self.live.context_manager.save_item_info.assert_not_called()
 
-    def test_blocked_bargaining_does_not_use_old_price_or_generate_a_reply(self):
+    def test_blocked_bargaining_falls_back_to_cached_price(self):
         from XianyuAgent import IntentRouter
 
         classifier = Mock()
         classifier.generate.return_value = 'default'
         self.model.router = IntentRouter(classifier)
-        self.live.xianyu.get_item_info.return_value = {'error': 'FAIL_SYS_USER_VALIDATE::RGV587'}
+        self.live.xianyu.get_item_info.return_value = {'error': 'FAIL_SYS_USER_VALIDATE::RGV587', 'risk_control': True}
+        self.send('1000卖不卖')
+        self.live.xianyu.get_item_info.assert_called_once_with('123')
+        classifier.generate.assert_not_called()
+        self.model.agents['price'].generate.assert_called_once()
+        description = self.model.agents['price'].generate.call_args.kwargs['item_desc']
+        self.assertIn('当前挂牌价（缓存回退）：¥100.00', description)
+        self.live.context_manager.increment_bargain_count_by_chat.assert_called_once_with('chat')
+
+    def test_blocked_bargaining_without_cache_returns_unavailable(self):
+        from XianyuAgent import IntentRouter
+
+        self.live.context_manager.get_item_info.return_value = None
+        classifier = Mock()
+        classifier.generate.return_value = 'default'
+        self.model.router = IntentRouter(classifier)
+        self.live.xianyu.get_item_info.return_value = {'error': 'FAIL_SYS_USER_VALIDATE::RGV587', 'risk_control': True}
         self.send('1000卖不卖')
         self.live.send_msg.assert_awaited_once_with(
             self.socket, 'chat', 'buyer', '暂时没查到最新价格，请以商品页显示为准。'
@@ -101,6 +127,24 @@ class ListingPriceTest(unittest.TestCase):
         classifier.generate.assert_not_called()
         self.model.agents['price'].generate.assert_not_called()
         self.live.context_manager.increment_bargain_count_by_chat.assert_not_called()
+
+    def test_get_item_info_stops_immediately_on_risk_control(self):
+        from XianyuApis import XianyuApis
+
+        api = XianyuApis.__new__(XianyuApis)
+        api.session = Mock()
+        api.session.cookies = Mock()
+        api.session.cookies.get.return_value = 'token_123'
+        response = Mock()
+        response.json.return_value = {
+            'ret': ['FAIL_SYS_USER_VALIDATE', 'RGV587_ERROR::SM::哎哟喂,被挤爆啦,请稍后重试']
+        }
+        response.headers = {}
+        api.session.post.return_value = response
+
+        result = api.get_item_info('1188806455523')
+        self.assertTrue(result.get('risk_control'))
+        api.session.post.assert_called_once()
 
     def test_bargaining_uses_fresh_price_context(self):
         self.model.router.detect.return_value = 'price'

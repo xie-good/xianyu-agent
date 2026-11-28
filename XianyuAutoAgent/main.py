@@ -355,8 +355,14 @@ class XianyuLive:
     @staticmethod
     def listing_price(item_info):
         """挂牌价使用以元返回的 soldPrice，不能用规格价或历史报价代替。"""
+        if not isinstance(item_info, dict):
+            return None
+        raw = item_info.get('soldPrice')
+        if raw is None:
+            return None
+        cleaned = re.sub(r'[¥￥,\s]', '', str(raw))
         try:
-            price = Decimal(str(item_info.get('soldPrice')))
+            price = Decimal(cleaned)
         except InvalidOperation:
             return None
         return price if price.is_finite() and price >= Decimal('0.01') else None
@@ -570,10 +576,21 @@ class XianyuLive:
                 logger.debug("系统消息，跳过处理")
                 return
             price_question = self.is_listing_price_question(send_message)
-            item_info = None if price_question else self.context_manager.get_item_info(item_id)
-            fetched_live = not item_info
-            if fetched_live:
-                item_info = self.fetch_item_info(item_id)
+            cached_item_info = self.context_manager.get_item_info(item_id)
+            item_info = cached_item_info or {}
+            fetched_live = False
+            used_live_price = False
+
+            if price_question or not cached_item_info:
+                live_info = self.fetch_item_info(item_id)
+                fetched_live = True
+                if live_info and self.listing_price(live_info) is not None:
+                    item_info = live_info
+                    used_live_price = True
+                elif live_info and not cached_item_info:
+                    item_info = live_info
+                elif cached_item_info:
+                    logger.warning(f"实时获取商品信息失败，回退使用数据库缓存: {item_id}")
             else:
                 logger.info(f"从数据库获取商品信息: {item_id}")
 
@@ -585,7 +602,13 @@ class XianyuLive:
                 intent = bot.detect_intent(send_message, item_description, context)
 
             if intent == "price" and not fetched_live:
-                item_info = self.fetch_item_info(item_id)
+                live_info = self.fetch_item_info(item_id)
+                if live_info and self.listing_price(live_info) is not None:
+                    item_info = live_info
+                    used_live_price = True
+                elif cached_item_info:
+                    logger.warning(f"实时获取商品价格失败，回退使用数据库缓存: {item_id}")
+
             price = self.listing_price(item_info) if intent == "price" else None
             if intent == "price" and price is None:
                 bot_reply = "暂时没查到最新价格，请以商品页显示为准。"
@@ -595,8 +618,9 @@ class XianyuLive:
                 return
             else:
                 if intent == "price":
+                    price_label = "实时查询" if used_live_price else "缓存回退"
                     item_description = (
-                        f"当前挂牌价（实时查询）：¥{price:.2f}。"
+                        f"当前挂牌价（{price_label}）：¥{price:.2f}。"
                         "历史报价、商品描述里的旧价和规格价均不是当前挂牌价。\n"
                         f"商品信息：{self.build_item_description(item_info)}"
                     )

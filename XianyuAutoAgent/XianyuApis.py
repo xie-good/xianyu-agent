@@ -422,6 +422,10 @@ class XianyuApis:
                 ret_value = res_json.get('ret', [])
                 # 检查ret是否包含成功信息
                 if not any('SUCCESS::调用成功' in ret for ret in ret_value):
+                    error_msg = str(ret_value)
+                    if 'RGV587' in error_msg or '被挤爆啦' in error_msg:
+                        logger.warning(f"商品信息API触发风控，停止重试: {ret_value}")
+                        return {"error": error_msg, "risk_control": True}
                     logger.warning(f"商品信息API调用失败，错误信息: {ret_value}")
                     # 处理响应中的Set-Cookie
                     if 'Set-Cookie' in response.headers:
