@@ -71,7 +71,10 @@ class XianyuReplyBot:
         user_assistant_msgs = [msg for msg in context if msg['role'] in ['user', 'assistant']]
         return "\n".join([f"{msg['role']}: {msg['content']}" for msg in user_assistant_msgs])
 
-    def generate_reply(self, user_msg: str, item_desc: str, context: List[Dict]) -> str:
+    def detect_intent(self, user_msg: str, item_desc: str, context: List[Dict]) -> str:
+        return self.router.detect(user_msg, item_desc, self.format_history(context))
+
+    def generate_reply(self, user_msg: str, item_desc: str, context: List[Dict], *, detected_intent=None) -> str:
         """生成回复主流程"""
         # 记录用户消息
         # logger.debug(f'用户所发消息: {user_msg}')
@@ -79,8 +82,9 @@ class XianyuReplyBot:
         formatted_context = self.format_history(context)
         # logger.debug(f'对话历史: {formatted_context}')
         
-        # 1. 路由决策
-        detected_intent = self.router.detect(user_msg, item_desc, formatted_context)
+        # 调用方可能已为实时查价完成路由，避免重复分类。
+        if detected_intent is None:
+            detected_intent = self.router.detect(user_msg, item_desc, formatted_context)
 
 
 
@@ -155,15 +159,16 @@ class IntentRouter:
 
         关键词短路对口语化问法（"这咋买""多少米""能用不"）覆盖不足，且技术优先
         会把"这个型号能便宜点吗"误判成 tech。现全部交大模型判断，只保留一条
-        零歧义短路：买家直接报数字就是出价。
+        明确出价短路：直接报价或询问某个价格卖不卖。
         """
         #去掉标点符号
         text_clean = re.sub(r'[^\w\u4e00-\u9fa5]', '', user_msg)
         logger.debug(f"[\u8def\u7531] \u539f\u6587: {user_msg!r} -> \u6e05\u6d17: {text_clean!r}")
         
-        # 唯一保留的短路：买家直接报数字就是出价，大模型在这类上也不会判错，省一次调用
-        if re.fullmatch(r'\d{1,6}(块|元|米|包邮)?', text_clean):
-            logger.debug(f"[路由] 纯数字出价 {text_clean!r} -> price")
+        # 明确出价直接进入议价，避免被误判为普通咨询。
+        if (re.fullmatch(r'\d{1,6}(块|元|米|包邮)?', text_clean)
+                or re.fullmatch(r'[¥￥]?\d+(?:\.\d{1,2})?(?:元|块钱?)?(?:卖不卖|能卖吗|卖吗)[？?]?', user_msg.strip())):
+            logger.debug(f"[路由] 明确出价 {text_clean!r} -> price")
             return 'price'
 
         result = self.classify_agent.generate(

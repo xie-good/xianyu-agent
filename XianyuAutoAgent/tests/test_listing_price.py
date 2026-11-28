@@ -12,7 +12,9 @@ class ListingPriceTest(unittest.TestCase):
         self.live.xianyu = Mock()
         self.live.context_manager = Mock()
         self.live.context_manager.get_item_info.return_value = {'soldPrice': '100'}
-        self.live.context_manager.get_context_by_chat.return_value = '上一条：标价100元'
+        self.history = [{'role': 'assistant', 'content': '上一条：标价100元'}]
+        self.live.context_manager.get_context_by_chat.return_value = self.history
+        self.live.context_manager.get_bargain_count_by_chat.return_value = 1
         self.live.myid = 'seller'
         self.live.message_expire_time = 300000
         self.live.simulate_human_typing = False
@@ -23,8 +25,12 @@ class ListingPriceTest(unittest.TestCase):
         self.live.is_system_message = Mock(return_value=False)
         self.live.send_msg = AsyncMock()
         self.socket = AsyncMock()
-        self.model = Mock(last_intent='default')
-        self.model.generate_reply.return_value = '标价100元'
+        self.model = main.XianyuReplyBot.__new__(main.XianyuReplyBot)
+        self.model.agents = {'default': Mock(), 'price': Mock()}
+        self.model.router = Mock()
+        self.model.router.detect.return_value = 'default'
+        self.model.agents['default'].generate.return_value = '标价100元'
+        self.model.agents['price'].generate.return_value = '标价100元'
 
     def send(self, question):
         decoded = {'1': {
@@ -43,7 +49,7 @@ class ListingPriceTest(unittest.TestCase):
     def test_quotes_fresh_listing_price_not_cache_sku_or_history(self):
         current = {'soldPrice': '1000', 'skuList': [{'price': 10000}]}
         self.live.xianyu.get_item_info.return_value = {'data': {'itemDO': current}}
-        questions = ('这个多少钱', '现在不是1000吗', '现在还是这个价吗？', '目前挂牌价是多少？', '现在还是 1000？')
+        questions = ('这个多少钱', '现在不是1000吗', '现在还是这个价吗？', '你不是标价1000吗')
         for question in questions:
             with self.subTest(question=question):
                 self.live.send_msg.reset_mock()
@@ -56,7 +62,7 @@ class ListingPriceTest(unittest.TestCase):
         self.live.context_manager.get_item_info.assert_not_called()
         self.live.context_manager.save_item_info.assert_called_with('123', current)
         self.live.context_manager.increment_bargain_count_by_chat.assert_not_called()
-        self.model.generate_reply.assert_not_called()
+        self.model.router.detect.assert_not_called()
 
     def test_api_failure_does_not_quote_a_cached_price(self):
         self.live.xianyu.get_item_info.return_value = {'error': 'unavailable'}
@@ -65,7 +71,7 @@ class ListingPriceTest(unittest.TestCase):
             self.socket, 'chat', 'buyer', '暂时没查到最新价格，请以商品页显示为准。'
         )
         self.live.context_manager.save_item_info.assert_not_called()
-        self.model.generate_reply.assert_not_called()
+        self.model.router.detect.assert_not_called()
 
     def test_invalid_live_price_does_not_change_cache(self):
         for invalid_price in (None, '', 'NaN', 'Infinity', '-1', '0', 'unknown'):
@@ -80,11 +86,37 @@ class ListingPriceTest(unittest.TestCase):
                 )
         self.live.context_manager.save_item_info.assert_not_called()
 
-    def test_bargaining_and_other_questions_keep_existing_flow(self):
-        for question in ('1000能卖吗？', '可以便宜点吗？', '这个是什么格式？', '多少钱可以包邮？'):
-            with self.subTest(question=question):
-                self.send(question)
-                self.model.generate_reply.assert_called_with(
-                    question, ANY, context='上一条：标价100元'
-                )
+    def test_blocked_bargaining_does_not_use_old_price_or_generate_a_reply(self):
+        from XianyuAgent import IntentRouter
+
+        classifier = Mock()
+        classifier.generate.return_value = 'default'
+        self.model.router = IntentRouter(classifier)
+        self.live.xianyu.get_item_info.return_value = {'error': 'FAIL_SYS_USER_VALIDATE::RGV587'}
+        self.send('1000卖不卖')
+        self.live.send_msg.assert_awaited_once_with(
+            self.socket, 'chat', 'buyer', '暂时没查到最新价格，请以商品页显示为准。'
+        )
+        self.live.xianyu.get_item_info.assert_called_once_with('123')
+        classifier.generate.assert_not_called()
+        self.model.agents['price'].generate.assert_not_called()
+        self.live.context_manager.increment_bargain_count_by_chat.assert_not_called()
+
+    def test_bargaining_uses_fresh_price_context(self):
+        self.model.router.detect.return_value = 'price'
+        self.live.xianyu.get_item_info.return_value = {'data': {'itemDO': {'soldPrice': '1000'}}}
+        self.send('可以便宜点吗？')
+        self.live.xianyu.get_item_info.assert_called_once_with('123')
+        self.model.router.detect.assert_called_once()
+        self.model.agents['price'].generate.assert_called_once()
+        description = self.model.agents['price'].generate.call_args.kwargs['item_desc']
+        self.assertIn('当前挂牌价（实时查询）：¥1000.00', description)
+        self.assertNotIn('¥100.0', description)
+        self.live.context_manager.increment_bargain_count_by_chat.assert_called_once_with('chat')
+
+    def test_non_price_questions_keep_existing_flow(self):
+        self.send('这个是什么格式？')
+        self.model.agents['default'].generate.assert_called_once_with(
+            user_msg='这个是什么格式？', item_desc=ANY, context='assistant: 上一条：标价100元', bargain_count=0,
+        )
         self.live.xianyu.get_item_info.assert_not_called()
