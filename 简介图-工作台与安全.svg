@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+  <rect width="1280" height="720" fill="#FFFFFF"/>
+
+  <text x="64" y="58" font-size="24" font-weight="700" fill="#0F172A">工作台能力与安全隔离</text>
+  <text x="64" y="86" font-size="14" fill="#64748B">只读看会话与商品，多层安全与原生部署</text>
+  <line x1="64" y1="108" x2="1216" y2="108" stroke="#E2E8F0" stroke-width="1.2"/>
+
+  <!-- 左侧：工作台功能 -->
+  <rect x="64" y="136" width="564" height="524" rx="8" fill="#F8FAFC" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="88" y="170" font-size="16.5" font-weight="700" fill="#134E4A">只读工作台功能（dashboard/）</text>
+  <line x1="88" y1="186" x2="604" y2="186" stroke="#CBD5E1" stroke-width="1"/>
+
+  <text x="88" y="216" font-size="14" font-weight="700" fill="#0F172A">概览统计与自动刷新</text>
+  <text x="88" y="238" font-size="12.5" fill="#334155">展示总消息、总会话、买家消息、商品缓存数与末次活动相对时间；</text>
+  <text x="88" y="258" font-size="12.5" fill="#334155">每 10 秒轮询刷新数据，组件卸载时清理定时器。</text>
+
+  <text x="88" y="294" font-size="14" font-weight="700" fill="#0F172A">会话列表与详情回溯</text>
+  <text x="88" y="316" font-size="12.5" fill="#334155">左右分栏按最新活动倒序排列，显示昵称（回退买家 ID）、商品、</text>
+  <text x="88" y="336" font-size="12.5" fill="#334155">消息数与议价轮次；详情按时间正序展示气泡，打开自动滚底。</text>
+
+  <text x="88" y="372" font-size="14" font-weight="700" fill="#0F172A">商品缓存核对</text>
+  <text x="88" y="394" font-size="12.5" fill="#334155">查看商品标题、价格、SKU 数量、描述与更新时间，方便核对</text>
+  <text x="88" y="414" font-size="12.5" fill="#334155">模型实际看到的商品信息与报价依据。</text>
+
+  <text x="88" y="450" font-size="14" font-weight="700" fill="#0F172A">前端令牌登录处理</text>
+  <text x="88" y="472" font-size="12.5" fill="#334155">支持 ?token= 存入 localStorage 并抹除地址栏参数，请求带</text>
+  <text x="88" y="492" font-size="12.5" fill="#334155">X-Dashboard-Token，遇 401 自动清除本地令牌并提示。</text>
+
+  <text x="88" y="528" font-size="14" font-weight="700" fill="#0F172A">独立进程与单端口托管</text>
+  <text x="88" y="550" font-size="12.5" fill="#334155">与机器人进程解耦，机器人退出仍可查看历史；后端静态托管</text>
+  <text x="88" y="570" font-size="12.5" fill="#334155">Vue 3 前端构建产物，单端口提供页面与接口。</text>
+
+  <!-- 右侧：安全与部署隔离 -->
+  <rect x="652" y="136" width="564" height="524" rx="8" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.4"/>
+  <text x="676" y="170" font-size="16.5" font-weight="700" fill="#1E3A8A">安全约束与原生部署</text>
+  <line x1="676" y1="186" x2="1192" y2="186" stroke="#CBD5E1" stroke-width="1"/>
+
+  <text x="676" y="216" font-size="14" font-weight="700" fill="#0F172A">数据库只读与查询白名单</text>
+  <text x="676" y="238" font-size="12.5" fill="#334155">SQLite 连接串强制 mode=ro，物理层拒绝写入；可查询表名</text>
+  <text x="676" y="258" font-size="12.5" fill="#334155">走白名单校验，防止表名拼接注入。</text>
+
+  <text x="676" y="294" font-size="14" font-weight="700" fill="#0F172A">网络绑定与令牌校验</text>
+  <text x="676" y="316" font-size="12.5" fill="#334155">默认仅绑定 127.0.0.1，远程通过 SSH 隧道访问；对外暴露却</text>
+  <text x="676" y="336" font-size="12.5" fill="#334155">未配置 DASHBOARD_TOKEN 时拒绝启动；令牌采用常量时间比对。</text>
+
+  <text x="676" y="372" font-size="14" font-weight="700" fill="#0F172A">凭据保护与日志脱敏</text>
+  <text x="676" y="394" font-size="12.5" fill="#334155">.env、数据库与日志均在 .gitignore 中排除；写日志前对</text>
+  <text x="676" y="414" font-size="12.5" fill="#334155">Cookie 与 Token 脱敏，避免明文落盘。</text>
+
+  <text x="676" y="450" font-size="14" font-weight="700" fill="#0F172A">非交互环境安全退出</text>
+  <text x="676" y="472" font-size="12.5" fill="#334155">后台运行时检测到 stdin 非交互终端，遇到需要人工输入的</text>
+  <text x="676" y="492" font-size="12.5" fill="#334155">场景直接退出而非挂起卡死。</text>
+
+  <text x="676" y="528" font-size="14" font-weight="700" fill="#0F172A">systemd 双服务原生运行</text>
+  <text x="676" y="550" font-size="12.5" fill="#334155">xianyu-bot 与 xianyu-dashboard 分别由 systemd 托管，支持</text>
+  <text x="676" y="570" font-size="12.5" fill="#334155">开机自启、异常限频重启与 ReadOnlyPaths 目录写入限制。</text>
+</svg>

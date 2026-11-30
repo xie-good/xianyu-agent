@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+  <rect width="1280" height="720" fill="#FFFFFF"/>
+
+  <text x="64" y="58" font-size="24" font-weight="700" fill="#0F172A">项目简介与核心模块</text>
+  <text x="64" y="86" font-size="14" fill="#64748B">闲鱼自动回消息机器人 + 只读聊天工作台</text>
+  <line x1="64" y1="108" x2="1216" y2="108" stroke="#E2E8F0" stroke-width="1.2"/>
+
+  <!-- 顶部简介卡片 -->
+  <rect x="64" y="132" width="1152" height="128" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="88" y="164" font-size="16" font-weight="700" fill="#0F172A">系统定位</text>
+  <text x="88" y="192" font-size="13.5" fill="#334155">前端采用 Vue 3 + Vite，后端采用 Python + FastAPI，机器人基于 asyncio，整体为「机器人服务 + 只读工作台」双进程架构。</text>
+  <text x="88" y="216" font-size="13.5" fill="#334155">机器人通过 WebSocket 接收买家消息，由大模型分流至议价、咨询、默认、不回复四类策略，支持人工接管与订单状态记录；</text>
+  <text x="88" y="240" font-size="13.5" fill="#334155">工作台只读查询 SQLite 提供会话列表、对话回溯、商品缓存与统计概览，由 systemd 原生托管，仅设管理员单一角色。</text>
+
+  <!-- 五大模块（3 + 2 布局） -->
+  <rect x="64" y="284" width="368" height="176" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.3"/>
+  <text x="84" y="316" font-size="15" font-weight="700" fill="#1E3A8A">1. 会话消息管理</text>
+  <text x="84" y="344" font-size="13" fill="#334155">• 按会话落库买家/AI 消息、昵称与商品</text>
+  <text x="84" y="368" font-size="13" fill="#334155">• 支持倒序列表、正序回溯与近 100 条上下文</text>
+  <text x="84" y="392" font-size="13" fill="#334155">• 统计议价轮次，启动时兼容补齐旧表字段</text>
+
+  <rect x="456" y="284" width="368" height="176" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.3"/>
+  <text x="476" y="316" font-size="15" font-weight="700" fill="#1E3A8A">2. 意图识别与分流</text>
+  <text x="476" y="344" font-size="13" fill="#334155">• 大模型划分 price / tech / default / no_reply</text>
+  <text x="476" y="368" font-size="13" fill="#334155">• 仅「直接报数字 → 议价」零歧义短路</text>
+  <text x="476" y="392" font-size="13" fill="#334155">• 减少关键词误判，分类异常降级 default</text>
+
+  <rect x="848" y="284" width="368" height="176" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.3"/>
+  <text x="868" y="316" font-size="15" font-weight="700" fill="#1E3A8A">3. 议价 Agent</text>
+  <text x="868" y="344" font-size="13" fill="#334155">• 维护会话议价轮次，随轮次递增调温让价</text>
+  <text x="868" y="368" font-size="13" fill="#334155">• 引用商品卖点与售后承诺约束报价</text>
+  <text x="868" y="392" font-size="13" fill="#334155">• 输出安全过滤，避免无底线让步</text>
+
+  <rect x="64" y="484" width="564" height="176" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.3"/>
+  <text x="84" y="516" font-size="15" font-weight="700" fill="#134E4A">4. 商品信息与价格管理</text>
+  <text x="84" y="544" font-size="13" fill="#334155">• 缓存商品标题、价格、描述、SKU 列表、发货信息与更新时间</text>
+  <text x="84" y="568" font-size="13" fill="#334155">• 注入商品描述约束质保说明、发货时效与挡价底线</text>
+  <text x="84" y="592" font-size="13" fill="#334155">• 修正 soldPrice 元/分单位偏差，统一价格格式化输出</text>
+
+  <rect x="652" y="484" width="564" height="176" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.3"/>
+  <text x="672" y="516" font-size="15" font-weight="700" fill="#134E4A">5. 运维监控与人工接管</text>
+  <text x="672" y="544" font-size="13" fill="#334155">• Token 定时刷新与主动重连、心跳保活与订单状态日志记录</text>
+  <text x="672" y="568" font-size="13" fill="#334155">• 关键词切换人工/自动模式（默认 3600s 超时自动退回）</text>
+  <text x="672" y="592" font-size="13" fill="#334155">• 日志 10MB×3 轮转与凭据脱敏；非交互环境遇人工输入主动退出</text>
+</svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arr-ro" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="720" fill="#FFFFFF"/>
+
+  <text x="64" y="58" font-size="24" font-weight="700" fill="#0F172A">系统整体架构</text>
+  <text x="64" y="86" font-size="14" fill="#64748B">双进程运行，SQLite 读写分离，systemd 托管</text>
+  <line x1="64" y1="108" x2="1216" y2="108" stroke="#E2E8F0" stroke-width="1.2"/>
+
+  <!-- 进程 1：机器人 -->
+  <rect x="64" y="148" width="340" height="360" rx="8" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="234" y="182" text-anchor="middle" font-size="17" font-weight="700" fill="#1E3A8A">机器人进程（XianyuAutoAgent）</text>
+  <text x="234" y="206" text-anchor="middle" font-size="13" fill="#475569">Python · asyncio</text>
+  <line x1="88" y1="224" x2="380" y2="224" stroke="#CBD5E1" stroke-width="1"/>
+
+  <rect x="92" y="248" width="284" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="234" y="274" text-anchor="middle" font-size="14.5" font-weight="600" fill="#0F172A">闲鱼长连接与接口</text>
+  <text x="234" y="296" text-anchor="middle" font-size="12.5" fill="#475569">WebSocket 收发 · Token 刷新 · 订单日志</text>
+
+  <rect x="92" y="328" width="284" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="234" y="354" text-anchor="middle" font-size="14.5" font-weight="600" fill="#0F172A">意图分类与多 Agent</text>
+  <text x="234" y="376" text-anchor="middle" font-size="12.5" fill="#475569">议价 · 咨询 · 默认 · 不回复</text>
+
+  <rect x="92" y="408" width="284" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="234" y="434" text-anchor="middle" font-size="14.5" font-weight="600" fill="#0F172A">上下文与商品缓存</text>
+  <text x="234" y="456" text-anchor="middle" font-size="12.5" fill="#475569">最近 100 条消息 · 议价轮次 · 商品价格</text>
+
+  <!-- 中间：SQLite -->
+  <rect x="492" y="256" width="296" height="144" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5"/>
+  <text x="640" y="296" text-anchor="middle" font-size="17" font-weight="700" fill="#78350F">SQLite 数据库</text>
+  <text x="640" y="322" text-anchor="middle" font-size="13" fill="#92400E">data/chat_history.db</text>
+  <line x1="516" y1="340" x2="764" y2="340" stroke="#FCD34D" stroke-width="1"/>
+  <text x="640" y="366" text-anchor="middle" font-size="13" fill="#78350F">会话消息 · 议价次数 · 商品缓存</text>
+  <text x="640" y="386" text-anchor="middle" font-size="12" fill="#92400E">机器人写入，工作台只读（mode=ro）</text>
+
+  <!-- 右侧：工作台 -->
+  <rect x="876" y="148" width="340" height="360" rx="8" fill="#F8FAFC" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="1046" y="182" text-anchor="middle" font-size="17" font-weight="700" fill="#134E4A">只读工作台（dashboard）</text>
+  <text x="1046" y="206" text-anchor="middle" font-size="13" fill="#475569">FastAPI · Vue 3 + Vite</text>
+  <line x1="900" y1="224" x2="1192" y2="224" stroke="#CBD5E1" stroke-width="1"/>
+
+  <rect x="904" y="248" width="284" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="1046" y="274" text-anchor="middle" font-size="14.5" font-weight="600" fill="#0F172A">只读接口与鉴权</text>
+  <text x="1046" y="296" text-anchor="middle" font-size="12.5" fill="#475569">mode=ro · 令牌校验 · 127.0.0.1 绑定</text>
+
+  <rect x="904" y="328" width="284" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="1046" y="354" text-anchor="middle" font-size="14.5" font-weight="600" fill="#0F172A">会话与对话回溯</text>
+  <text x="1046" y="376" text-anchor="middle" font-size="12.5" fill="#475569">会话列表 · 完整记录 · 10s 自动刷新</text>
+
+  <rect x="904" y="408" width="284" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="1046" y="434" text-anchor="middle" font-size="14.5" font-weight="600" fill="#0F172A">概览与商品缓存</text>
+  <text x="1046" y="456" text-anchor="middle" font-size="12.5" fill="#475569">统计指标 · 核对模型读取的商品价格</text>
+
+  <!-- 箭头 -->
+  <line x1="404" y1="328" x2="492" y2="328" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="448" y="316" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">写入</text>
+
+  <line x1="788" y1="328" x2="876" y2="328" stroke="#0F766E" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arr-ro)"/>
+  <text x="832" y="316" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0F766E">只读</text>
+
+  <!-- 底部说明条 -->
+  <rect x="64" y="552" width="1152" height="104" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.1"/>
+  <text x="88" y="584" font-size="14" font-weight="700" fill="#0F172A">外部与部署要点</text>
+  <text x="88" y="612" font-size="13" fill="#334155">• 外部对接：闲鱼平台（WebSocket / 商品与 Token 接口）与 OpenAI 兼容大模型接口</text>
+  <text x="88" y="636" font-size="13" fill="#334155">• 部署与访问：Linux systemd 双服务独立运行；工作台默认仅监听本机，远程通过 SSH 隧道访问</text>
+</svg>

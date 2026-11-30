@@ -1,0 +1,3 @@
+"$HOME/app/xianyu-agent-main/XianyuAutoAgent/.venv/bin/supervisorctl" \
+  -c "$HOME/.local/state/xianyu-bot/supervisord.conf" \
+  restart xianyu-bot
