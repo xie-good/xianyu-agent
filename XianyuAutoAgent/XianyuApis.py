@@ -56,9 +56,7 @@ def resolve_browser_identity():
 
 
 class XianyuApis:
-    def __init__(self, notifier=None):
-        # notifier 为 None 时退化成空实现，方便单独使用本类或跑测试
-        self.notifier = notifier
+    def __init__(self):
         self.url = 'https://h5api.m.goofish.com/h5/mtop.taobao.idlemessage.pc.login.token/1.0/'
         self.browser_user_agent, self.browser_sec_ch_ua, self.chrome_major = resolve_browser_identity()
         self.websocket_user_agent = (
@@ -84,15 +82,6 @@ class XianyuApis:
             'user-agent': self.browser_user_agent,
         })
         logger.debug(f"浏览器请求身份已统一为 Chrome/{self.chrome_major}")
-        
-    def _alert(self, title, fields=None, level="error"):
-        """发告警，notifier 未注入时静默跳过
-
-        这些调用点都紧邻 sys.exit()，必须同步发送——异步任务来不及执行就进程没了。
-        get_token 是普通同步方法，这里直接阻塞发送不违反 asyncio 约束。
-        """
-        if self.notifier:
-            self.notifier.send(title=title, fields=fields or {}, level=level)
 
     def clear_duplicate_cookies(self):
         """清理重复的cookies"""
@@ -224,10 +213,6 @@ class XianyuApis:
             else:
                 logger.error("重新登录失败，Cookie已失效")
                 logger.error("🔴 程序即将退出，请更新.env文件中的COOKIES_STR后重新启动")
-                self._alert(
-                    "🔴 Cookie 已失效，机器人已停止",
-                    {"原因": "重新登录失败", "处理": "更新 .env 中的 COOKIES_STR 后重启程序"},
-                )
                 sys.exit(1)  # 直接退出程序
 
         params = {
@@ -288,36 +273,12 @@ class XianyuApis:
 
                         if self._risk_cookie_replacements >= 1:
                             logger.error("🔴 新 Cookie 仍被风控，已停止重试；请等待限制解除后再启动")
-                            self._alert(
-                                "🔴 新 Cookie 仍被风控，机器人已停止",
-                                {
-                                    "错误": str(ret_value)[:100],
-                                    "处理": "停止重复请求，网页消息恢复正常后再启动机器人",
-                                },
-                            )
                             sys.exit(1)
-
-                        # 告警必须发在 input() 之前：后台运行时进程会卡在这里等输入，
-                        # 若等到 sys.exit 才通知，人根本不知道机器人已经停摆
-                        self._alert(
-                            "🔴 触发风控，机器人已暂停",
-                            {
-                                "错误": str(ret_value)[:100],
-                                "处理": "进入闲鱼网页版 → 消息 → 过滑块 → 复制新 Cookie 更新 .env",
-                            },
-                        )
 
                         # 后台部署（systemd / nohup）时 stdin 不是终端，
                         # 直接 input() 会让进程永久挂住——既没退出也没工作，人还以为它在跑。
                         if not sys.stdin or not sys.stdin.isatty():
                             logger.error("🔴 非交互环境，无法等待人工输入 Cookie，进程退出")
-                            self._alert(
-                                "🔴 机器人已退出：触发风控且无法交互",
-                                {
-                                    "环境": "后台运行（stdin 非终端）",
-                                    "处理": "过滑块后更新 .env 的 COOKIES_STR，再重启服务",
-                                },
-                            )
                             sys.exit(1)
 
                         # 获取用户输入的新Cookie
@@ -351,11 +312,9 @@ class XianyuApis:
                                 return self.get_token(device_id, 0)
                             except Exception as e:
                                 logger.error(f"Cookie解析失败: {e}")
-                                self._alert("🔴 Cookie 解析失败，程序退出", {"错误": str(e)[:100]})
                                 sys.exit(1)
                         else:
                             logger.info("用户取消输入，程序退出")
-                            self._alert("🔴 机器人已退出", {"原因": "用户取消输入 Cookie"})
                             sys.exit(1)
 
                     logger.warning(f"Token API调用失败，错误信息: {ret_value}")

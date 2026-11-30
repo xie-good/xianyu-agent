@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="680" height="940" viewBox="0 0 680 940" role="img" font-family="'Microsoft YaHei','PingFang SC',system-ui,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="680" height="860" viewBox="0 0 680 860" role="img" font-family="'Microsoft YaHei','PingFang SC',system-ui,sans-serif">
   <title>闲鱼自动客服系统用例图</title>
-  <desc>UML 用例图。参与者：卖家/管理员、买家、闲鱼开放平台、大模型服务、飞书服务。系统边界内含工作台访问、消息通道、智能应答、告警通知四组共 14 个用例。</desc>
+  <desc>UML 用例图。参与者：卖家/管理员、买家、闲鱼开放平台、大模型服务。系统边界内含工作台访问、消息通道、智能应答三组共 13 个用例。</desc>
 
-  <rect x="0" y="0" width="680" height="940" fill="#FFFFFF"/>
+  <rect x="0" y="0" width="680" height="860" fill="#FFFFFF"/>
 
-  <rect x="205" y="110" width="270" height="770" rx="10" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="0.5"/>
+  <rect x="205" y="110" width="270" height="700" rx="10" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="0.5"/>
   <text x="340" y="143" text-anchor="middle" font-size="14" font-weight="500" fill="#2C2C2A">闲鱼自动客服系统</text>
 
   <g stroke="#444441" stroke-width="0.5">
@@ -22,7 +22,6 @@
     <line x1="100" y1="730" x2="225" y2="776"/>
     <line x1="580" y1="670" x2="455" y2="644"/>
     <line x1="580" y1="670" x2="455" y2="688"/>
-    <line x1="580" y1="830" x2="455" y2="844"/>
   </g>
 
   <text x="225" y="172" font-size="12" font-weight="500" fill="#185FA5">工作台访问</text>
@@ -56,10 +55,6 @@
   <text x="340" y="732" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">议价对话回复</text>
   <ellipse cx="340" cy="776" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
   <text x="340" y="776" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">商品咨询回复</text>
-
-  <text x="225" y="816" font-size="12" font-weight="500" fill="#0F6E56">告警通知</text>
-  <ellipse cx="340" cy="844" rx="115" ry="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
-  <text x="340" y="844" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#085041">推送飞书告警</text>
 
   <g stroke="#444441" stroke-width="0.5" fill="none">
     <circle cx="85" cy="225" r="9"/>
@@ -96,13 +91,4 @@
     <line x1="595" y1="683" x2="606" y2="701"/>
   </g>
   <text x="595" y="720" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">大模型服务</text>
-
-  <g stroke="#444441" stroke-width="0.5" fill="none">
-    <circle cx="595" cy="810" r="9"/>
-    <line x1="595" y1="819" x2="595" y2="843"/>
-    <line x1="580" y1="827" x2="610" y2="827"/>
-    <line x1="595" y1="843" x2="584" y2="861"/>
-    <line x1="595" y1="843" x2="606" y2="861"/>
-  </g>
-  <text x="595" y="880" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">飞书服务</text>
 </svg>

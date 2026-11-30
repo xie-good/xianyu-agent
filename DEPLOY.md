@@ -156,7 +156,7 @@ sudo journalctl -u xianyu-bot -n 100 --no-pager
 
 ### 更新 Cookie
 
-Cookie 失效或触发风控后，机器人会退出并发送飞书告警。更新后重启：
+Cookie 失效或触发风控后，机器人会退出。更新后重启：
 
 ```bash
 sudo -u xianyu nano /opt/xianyu/XianyuAutoAgent/.env

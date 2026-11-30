@@ -16,8 +16,6 @@ import random
 from utils.xianyu_utils import generate_mid, generate_uuid, trans_cookies, generate_device_id, decrypt_to_obj, redact, env_path as resolve_env_path
 from XianyuAgent import XianyuReplyBot
 from context_manager import ChatContextManager
-from notifier import FeishuNotifier
-from alert_rules import check_buyer_message
 
 
 def load_or_create_device_id(user_id):
@@ -42,8 +40,7 @@ def load_or_create_device_id(user_id):
 
 class XianyuLive:
     def __init__(self, cookies_str):
-        self.notifier = FeishuNotifier()
-        self.xianyu = XianyuApis(notifier=self.notifier)
+        self.xianyu = XianyuApis()
         self.base_url = 'wss://wss-goofish.dingtalk.com/'
         self.cookies_str = cookies_str
         self.cookies = trans_cookies(cookies_str)
@@ -51,9 +48,6 @@ class XianyuLive:
         self.myid = self.cookies['unb']
         self.device_id = load_or_create_device_id(self.myid)
         self.context_manager = ChatContextManager()
-
-        # 告警限流：同类告警的最小间隔，避免网络抖动时刷屏
-        self.alert_min_interval = int(os.getenv("ALERT_MIN_INTERVAL", "300"))
         
         # 心跳相关配置
         self.heartbeat_interval = int(os.getenv("HEARTBEAT_INTERVAL", "15"))  # 心跳间隔，默认15秒
@@ -475,8 +469,6 @@ class XianyuLive:
 
             try:
                 # 判断是否为订单消息,需要自行编写付款后的逻辑
-                # 注意：此处 item_id / chat_id 尚未解析（在下方约 460 行才赋值），
-                # 因此订单告警只能带买家 ID，拿不到商品标题和会话链接
                 order_status = message['3']['redReminder']
                 if order_status in ('等待买家付款', '交易关闭', '等待卖家发货'):
                     user_id = message['1'].split('@')[0]
@@ -484,28 +476,10 @@ class XianyuLive:
 
                     if order_status == '等待买家付款':
                         logger.info(f'等待买家 {user_url} 付款')
-                        self.notifier.send(
-                            title="💰 买家已拍下，等待付款",
-                            fields={"买家": user_id},
-                            link=user_url,
-                            level="info",
-                        )
                     elif order_status == '交易关闭':
                         logger.info(f'买家 {user_url} 交易关闭')
-                        self.notifier.send(
-                            title="❌ 交易关闭",
-                            fields={"买家": user_id},
-                            link=user_url,
-                            level="info",
-                        )
                     else:
                         logger.info(f'交易成功 {user_url} 等待卖家发货')
-                        self.notifier.send(
-                            title="📦 买家已付款，等待发货",
-                            fields={"买家": user_id, "提醒": "请尽快处理发货"},
-                            link=user_url,
-                            level="warning",
-                        )
                     return
 
             except Exception:
@@ -637,29 +611,10 @@ class XianyuLive:
             self.context_manager.add_message_by_chat(chat_id, send_user_id, item_id, "user", send_message, send_user_name)
 
             # 检查是否为价格意图，如果是则增加议价次数
-            bargain_count = 0
             if not price_question and intent == "price" and price is not None:
                 self.context_manager.increment_bargain_count_by_chat(chat_id)
                 bargain_count = self.context_manager.get_bargain_count_by_chat(chat_id)
                 logger.info(f"用户 {send_user_name} 对商品 {item_id} 的议价次数: {bargain_count}")
-
-            # 买家异常行为告警（负面情绪/退款意向/议价拉锯）
-            alert = check_buyer_message(send_message, intent, bargain_count, chat_id)
-            if alert:
-                logger.warning(f"{alert.title} - {alert.reason}")
-                self.notifier.send(
-                    title=alert.title,
-                    fields={
-                        "买家": f"{send_user_name} ({send_user_id})",
-                        "商品": item_info.get("title", item_id),
-                        "原文": send_message[:100],
-                        "说明": alert.reason,
-                    },
-                    link=f"https://www.goofish.com/personal?userId={send_user_id}",
-                    level=alert.level,
-                    dedup_key=alert.dedup_key,
-                    min_interval=self.alert_min_interval,
-                )
 
             # 添加机器人回复到上下文
             self.context_manager.add_message_by_chat(chat_id, self.myid, item_id, "assistant", bot_reply, None)
@@ -715,14 +670,6 @@ class XianyuLive:
                 # 检查上次心跳响应时间，如果超时则认为连接已断开
                 if (current_time - self.last_heartbeat_response) > (self.heartbeat_interval + self.heartbeat_timeout):
                     logger.warning("心跳响应超时，可能连接已断开")
-                    # 重连间隔仅 5 秒，网络持续不稳时会反复触发，靠 dedup_key 限流
-                    self.notifier.send(
-                        title="⚠️ 心跳超时，连接可能已断开",
-                        fields={"说明": "正在自动重连，若持续出现请检查网络或 Cookie"},
-                        level="warning",
-                        dedup_key="heartbeat_timeout",
-                        min_interval=self.alert_min_interval,
-                    )
                     break
                 
                 await asyncio.sleep(1)
